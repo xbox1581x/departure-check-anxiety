@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- iOS ホーム画面追加（Webアプリ化）対応 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="外出前チェック">
+  <meta name="theme-color" content="#F5F7F6">
+  <title>外出前チェック</title>
+
+  <style>
+    /* =========================================
+       デザイン・カラートークン定義
+       ========================================= */
+    :root {
+      --bg-app: #F5F7F6;
+      --bg-card: #FFFFFF;
+      --text-main: #1F2D2A;
+      --text-sub: #5F716D;
+      --accent: #2E7D6F;
+      --accent-dark: #236358;
+      --accent-soft: #E6F2EF;
+      --accent-border: #8CC0B5;
+      --error: #C94A4A;
+      --error-soft: #FDF0F0;
+      --border: #DCE3E1;
+      --shadow-sm: 0 2px 6px rgba(31, 45, 42, 0.04);
+      --shadow-md: 0 6px 20px rgba(31, 45, 42, 0.08);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    /* リセットとベーススタイル */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "BIZ UDPGothic", "Inter", sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* アプリ全体コンテナ（モバイル幅最適化） */
+    .app-shell {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 16px 140px; /* 下部固定ボタン分の余白 */
+      position: relative;
+    }
+
+    /* =========================================
+       1. ヘッダーエリア
+       ========================================= */
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 4px 16px;
+    }
+
+    .header-title-group h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: var(--text-main);
+    }
+
+    .progress-badge {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .settings-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .settings-btn:active {
+      background: #ECEFED;
+      transform: scale(0.95);
+    }
+
+    /* 完了証拠カード（ヘッダー直下に大きく固定表示） */
+    .completion-banner {
+      display: none;
+      background: var(--accent);
+      color: #FFFFFF;
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(46, 125, 111, 0.25);
+      animation: fadeSlideIn 0.28s ease;
+    }
+
+    .completion-banner.visible {
+      display: block;
+    }
+
+    .completion-time {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .completion-message {
+      font-size: 15px;
+      opacity: 0.95;
+      margin: 0;
+    }
+
+    /* 未確認警告メッセージ */
+    .error-banner {
+      display: none;
+      background: var(--error-soft);
+      color: var(--error);
+      border: 1.5px solid var(--error);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .error-banner.visible {
+      display: flex;
+      animation: fadeSlideIn 0.2s ease;
+    }
+
+    /* =========================================
+       2. チェックリストエリア
+       ========================================= */
+    .checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .check-card {
+      width: 100%;
+      min-height: 64px; /* 押しやすい高さ60px以上 */
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      text-align: left;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.08s ease;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .check-card:active {
+      transform: scale(0.985);
+    }
+
+    /* チェックボックス視覚パーツ */
+    .check-icon-box {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      border: 2px solid #B6C2BF;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .check-icon-box svg {
+      width: 20px;
+      height: 20px;
+      stroke: #FFFFFF;
+      stroke-width: 3.2;
+      fill: none;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .check-label {
+      flex: 1;
+      line-height: 1.4;
+      word-break: break-word;
+      /* 取り消し線は使わない */
+    }
+
+    /* 確認済み状態 */
+    .check-card.checked {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text-main);
+    }
+
+    .check-card.checked .check-icon-box {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .check-card.checked .check-icon-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* 未確認エラー時のハイライト */
+    .check-card.error-highlight {
+      border-color: var(--error);
+      background: var(--error-soft);
+      animation: gentleShake 0.38s ease;
+    }
+
+    .check-card.error-highlight .check-icon-box {
+      border-color: var(--error);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-sub);
+      padding: 32px 16px;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+      font-size: 15px;
+    }
+
+    /* =========================================
+       3. 下部固定アクションエリア
+       ========================================= */
+    .action-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to top, var(--bg-app) 75%, rgba(245, 247, 246, 0));
+      padding: 16px 16px max(18px, env(safe-area-inset-bottom));
+      z-index: 20;
+    }
+
+    .action-bar-inner {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      min-height: 58px;
+      border: none;
+      border-radius: var(--radius-lg);
+      background: var(--accent);
+      color: #FFFFFF;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(46, 125, 111, 0.28);
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .primary-btn:hover {
+      background: var(--accent-dark);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.985);
+    }
+
+    .reset-link {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      font-size: 14px;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+
+    .reset-link.visible {
+      display: inline-block;
+    }
+
+    /* =========================================
+       4. モーダル（項目管理・履歴・バックアップ）
+       ========================================= */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 32, 29, 0.48);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal-overlay.center {
+      align-items: center;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      background: var(--bg-card);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-md);
+      animation: slideUp 0.24s ease;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .close-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-body {
+      padding: 18px 20px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* 項目追加フォーム */
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .text-input {
+      flex: 1;
+      min-height: 44px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 15px;
+      color: var(--text-main);
+      background: #FFFFFF;
+    }
+
+    .text-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      border: 1.5px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent-dark);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 0 14px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .manage-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .manage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-app);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 15px;
+    }
+
+    .delete-btn {
+      border: 1px solid #E5BDBD;
+      background: #FFFFFF;
+      color: var(--error);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* 履歴表示 */
+    .history-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      background: var(--bg-app);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 14px;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .history-count {
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .muted-text {
+      color: var(--text-sub);
+      font-size: 13px;
+      margin: 0;
+    }
+
+    /* バックアップ・復元 */
+    .backup-textarea {
+      width: 100%;
+      min-height: 92px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: var(--text-main);
+      resize: vertical;
+      margin: 8px 0;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* カスタム確認ダイアログ */
+    .confirm-box {
+      width: 100%;
+      max-width: 360px;
+      background: var(--bg-card);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      animation: fadeSlideIn 0.2s ease;
+    }
+
+    .confirm-box h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+
+    .confirm-box p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: var(--text-sub);
+    }
+
+    .confirm-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .ghost-btn {
+      min-height: 42px;
+      padding: 0 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      top: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      background: #1F2D2A;
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 200;
+      max-width: calc(100% - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* アニメーション */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0.9; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 1. ヘッダーエリア -->
+    <header class="app-header">
+      <div class="header-title-group">
+        <h1>外出前チェック</h1>
+        <span id="progressBadge" class="progress-badge">0 / 7 確認済み</span>
+      </div>
+      <button id="openSettingsBtn" class="settings-btn" type="button" aria-label="項目管理と履歴を開く">
+        <!-- 歯車SVGアイコン -->
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.26 1.3.73 1.77.47.47 1.11.73 1.77.73H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- 完了証拠カード（外出先で開いた瞬間に確認できる） -->
+    <section id="completionBanner" class="completion-banner" aria-live="polite">
+      <div class="completion-time" id="completionTimeText">✅ 確認完了</div>
+      <p class="completion-message">行ってらっしゃい！すべての確認が終わりました。</p>
+    </section>
+
+    <!-- 未確認警告メッセージ -->
+    <div id="errorBanner" class="error-banner" role="alert" aria-live="assertive">
+      <span aria-hidden="true">!</span>
+      <span id="errorBannerText">未確認の項目があります。</span>
+    </div>
+
+    <!-- 2. チェックリストエリア -->
+    <main>
+      <ul id="checklist" class="checklist" aria-label="外出前チェック項目一覧"></ul>
+    </main>
+  </div>
+
+  <!-- 3. 下部固定アクションエリア -->
+  <div class="action-bar">
+    <div class="action-bar-inner">
+      <button id="completeBtn" class="primary-btn" type="button">すべてを確認しました</button>
+      <button id="resetLink" class="reset-link" type="button">新しい確認を始める（リセット）</button>
+    </div>
+  </div>
+
+  <!-- 4. 項目管理・履歴・バックアップ モーダル -->
+  <div id="settingsModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">項目管理と履歴</h2>
+        <button id="closeSettingsBtn" class="close-btn" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body">
+        <!-- 項目管理 -->
+        <section>
+          <h3 class="section-title">チェック項目の追加・削除</h3>
+          <form id="addItemForm" class="add-form">
+            <input id="newItemInput" class="text-input" type="text" placeholder="例：アイロンの電源を切った" maxlength="40" required>
+            <button class="secondary-btn" type="submit">追加</button>
+          </form>
+          <ul id="manageList" class="manage-list"></ul>
+        </section>
+
+        <!-- 直近の完了履歴 -->
+        <section>
+          <h3 class="section-title">直近の完了履歴（最大10件）</h3>
+          <ul id="historyList" class="history-list"></ul>
+        </section>
+
+        <!-- JSONバックアップ・復元 -->
+        <section>
+          <h3 class="section-title">データのバックアップ・復元</h3>
+          <p class="muted-text">端末内の保存データが消えた場合に備えて、JSONをコピーしてメモ等へ控えられます。</p>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button id="copyBackupBtn" class="secondary-btn" type="button">JSONバックアップをコピー</button>
+          </div>
+          <textarea id="restoreTextarea" class="backup-textarea" placeholder='復元したいJSONデータをここに貼り付けてください'></textarea>
+          <button id="restoreBtn" class="secondary-btn" type="button">JSONから復元</button>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- カスタム確認ダイアログ（リセット用・alert/confirm不使用） -->
+  <div id="confirmModal" class="modal-overlay center" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-box">
+      <h3 id="confirmTitle">新しい確認を始めますか？</h3>
+      <p>チェック状態のみをリセットします。これまでの完了時刻の履歴は保持されます。</p>
+      <div class="confirm-actions">
+        <button id="cancelResetBtn" class="ghost-btn" type="button">キャンセル</button>
+        <button id="confirmResetBtn" class="secondary-btn" type="button">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================
+      // 定数・初期データ（localStorage未保存時フォールバック）
+      // =========================================
+      const STORAGE_KEY = 'outing_check_app_state_v1';
+      const MAX_HISTORY = 10;
+
+      const DEFAULT_ITEMS = [
+        { id: 'item-1', text: 'ストーブの電源を切った', checked: false },
+        { id: 'item-2', text: '水道の蛇口を閉めた', checked: false },
+        { id: 'item-3', text: '部屋の電気を消した', checked: false },
+        { id: 'item-4', text: 'トイレの電気を消した', checked: false },
+        { id: 'item-5', text: '戸締り（窓など）を確認した', checked: false },
+        { id: 'item-6', text: 'ドアの鍵をかけた', checked: false },
+        { id: 'item-7', text: '水道の元栓を閉めた（冬季確認用）', checked: false }
+      ];
+
+      // =========================================
+      // アプリ状態（items, lastCompletedAt, history）
+      // =========================================
+      let state = loadState();
+      let highlightedIds = new Set(); // 未確認エラー強調中の項目ID
+      let toastTimer = null;
+
+      // DOM参照
+      const progressBadge = document.getElementById('progressBadge');
+      const completionBanner = document.getElementById('completionBanner');
+      const completionTimeText = document.getElementById('completionTimeText');
+      const errorBanner = document.getElementById('errorBanner');
+      const errorBannerText = document.getElementById('errorBannerText');
+      const checklistEl = document.getElementById('checklist');
+      const completeBtn = document.getElementById('completeBtn');
+      const resetLink = document.getElementById('resetLink');
+
+      const settingsModal = document.getElementById('settingsModal');
+      const openSettingsBtn = document.getElementById('openSettingsBtn');
+      const closeSettingsBtn = document.getElementById('closeSettingsBtn');
+      const addItemForm = document.getElementById('addItemForm');
+      const newItemInput = document.getElementById('newItemInput');
+      const manageListEl = document.getElementById('manageList');
+      const historyListEl = document.getElementById('historyList');
+      const copyBackupBtn = document.getElementById('copyBackupBtn');
+      const restoreTextarea = document.getElementById('restoreTextarea');
+      const restoreBtn = document.getElementById('restoreBtn');
+
+      const confirmModal = document.getElementById('confirmModal');
+      const cancelResetBtn = document.getElementById('cancelResetBtn');
+      const confirmResetBtn = document.getElementById('confirmResetBtn');
+      const toastEl = document.getElementById('toast');
+
+      // =========================================
+      // データ永続化（localStorage + JSON）
+      // =========================================
+      function createDefaultState() {
+        return {
+          items: DEFAULT_ITEMS.map(item => ({ ...item })),
+          lastCompletedAt: null,
+          history: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.items)) {
+            return createDefaultState();
+          }
+
+          const items = parsed.items.map((item, idx) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : `item-${Date.now()}-${idx}`,
+            text: String(item.text || '').trim(),
+            checked: Boolean(item.checked)
+          })).filter(item => item.text.length > 0);
+
+          // 旧デフォルト項目の文言を新表現へ更新
+          items.forEach(item => {
+            if (item.id === 'item-5' && item.text === '戸締り（鍵・窓）を確認した') {
+              item.text = '戸締り（窓など）を確認した';
+            }
+          });
+
+          // 新規2項目が未登録の場合のみ末尾に補完（ID・文言で重複防止）
+          const itemsToEnsure = [
+            { id: 'item-6', text: 'ドアの鍵をかけた', checked: false },
+            { id: 'item-7', text: '水道の元栓を閉めた（冬季確認用）', checked: false }
+          ];
+          itemsToEnsure.forEach(newItem => {
+            const exists = items.some(item => item.id === newItem.id || item.text === newItem.text);
+            if (!exists) {
+              items.push({ ...newItem });
+            }
+          });
+
+          return {
+            items: items,
+            lastCompletedAt: typeof parsed.lastCompletedAt === 'string' ? parsed.lastCompletedAt : null,
+            history: Array.isArray(parsed.history) ? parsed.history.slice(0, MAX_HISTORY) : []
+          };
+        } catch (err) {
+          console.error('保存データの読み込みに失敗したため初期値を使用します:', err);
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error('保存に失敗しました:', err);
+          showToast('端末への保存に失敗しました');
+        }
+      }
+
+      // =========================================
+      // 日時フォーマット（YYYY/MM/DD (曜日) HH:mm）
+      // =========================================
+      function formatNow(dateObj) {
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        const yyyy = dateObj.getFullYear();
+        const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const dd = String(dateObj.getDate()).padStart(2, '0');
+        const day = days[dateObj.getDay()];
+        const hh = String(dateObj.getHours()).padStart(2, '0');
+        const min = String(dateObj.getMinutes()).padStart(2, '0');
+        return `${yyyy}/${mm}/${dd} (${day}) ${hh}:${min}`;
+      }
+
+      // 完了証拠カード向けの短縮表示（MM/DD（曜日）HH:mm）
+      function toShortDisplayTime(formatted) {
+        const match = /^(\d{4})\/(\d{2})\/(\d{2}) \((.)\) (\d{2}:\d{2})$/.exec(formatted || '');
+        if (!match) return formatted || '';
+        const month = Number(match[2]);
+        const day = Number(match[3]);
+        return `${month}/${day}（${match[4]}）${match[5]}`;
+      }
+
+      // =========================================
+      // UI通知ヘルパー（トースト）
+      // =========================================
+      function showToast(message) {
+        toastEl.textContent = message;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2200);
+      }
+
+      // =========================================
+      // 描画処理
+      // =========================================
+      function renderAll() {
+        renderHeaderAndBanners();
+        renderChecklist();
+        renderManageList();
+        renderHistoryList();
+      }
+
+      function renderHeaderAndBanners() {
+        const total = state.items.length;
+        const checkedCount = state.items.filter(item => item.checked).length;
+        progressBadge.textContent = `${checkedCount} / ${total} 確認済み`;
+
+        if (state.lastCompletedAt) {
+          completionBanner.classList.add('visible');
+          completionTimeText.textContent = `✅ 確認完了：${toShortDisplayTime(state.lastCompletedAt)}`;
+          resetLink.classList.add('visible');
+        } else {
+          completionBanner.classList.remove('visible');
+          resetLink.classList.remove('visible');
+        }
+
+        // 未確認エラー表示の更新
+        const uncheckedCount = state.items.filter(item => !item.checked).length;
+        if (highlightedIds.size > 0 && uncheckedCount > 0) {
+          errorBannerText.textContent = `未確認の項目が ${uncheckedCount}件 あります`;
+          errorBanner.classList.add('visible');
+        } else {
+          errorBanner.classList.remove('visible');
+        }
+      }
+
+      function renderChecklist() {
+        checklistEl.innerHTML = '';
+
+        if (state.items.length === 0) {
+          const emptyLi = document.createElement('li');
+          emptyLi.className = 'empty-state';
+          emptyLi.textContent = '項目がありません。右上の歯車アイコンから項目を追加してください。';
+          checklistEl.appendChild(emptyLi);
+          return;
+        }
+
+        state.items.forEach(item => {
+          const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'check-card';
+          btn.dataset.id = item.id;
+          btn.setAttribute('aria-pressed', String(item.checked));
+
+          if (item.checked) {
+            btn.classList.add('checked');
+          } else if (highlightedIds.has(item.id)) {
+            btn.classList.add('error-highlight');
+          }
+
+          const iconBox = document.createElement('span');
+          iconBox.className = 'check-icon-box';
+          iconBox.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+          const label = document.createElement('span');
+          label.className = 'check-label';
+          label.textContent = item.text;
+
+          btn.appendChild(iconBox);
+          btn.appendChild(label);
+          btn.addEventListener('click', () => toggleItem(item.id));
+
+          li.appendChild(btn);
+          checklistEl.appendChild(li);
+        });
+      }
+
+      function renderManageList() {
+        manageListEl.innerHTML = '';
+
+        if (state.items.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'muted-text';
+          empty.textContent = '登録されている項目はありません。';
+          manageListEl.appendChild(empty);
+          return;
+        }
+
+        state.items.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'manage-item';
+
+          const span = document.createElement('span');
+          span.textContent = item.text;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'delete-btn';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', () => deleteItem(item.id));
+
+          li.appendChild(span);
+          li.appendChild(delBtn);
+          manageListEl.appendChild(li);
+        });
+      }
+
+      function renderHistoryList() {
+        historyListEl.innerHTML = '';
+
+        if (!state.history || state.history.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'muted-text';
+          empty.textContent = 'まだ完了履歴はありません。';
+          historyListEl.appendChild(empty);
+          return;
+        }
+
+        state.history.slice(0, MAX_HISTORY).forEach(entry => {
+          const li = document.createElement('li');
+          li.className = 'history-item';
+
+          const timeSpan = document.createElement('span');
+          timeSpan.textContent = typeof entry === 'string' ? entry : entry.completedAt;
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'history-count';
+          countSpan.textContent = (entry && entry.count) ? `${entry.count}項目完了` : '完了';
+
+          li.appendChild(timeSpan);
+          li.appendChild(countSpan);
+          historyListEl.appendChild(li);
+        });
+      }
+
+      // =========================================
+      // アクション処理
+      // =========================================
+      function toggleItem(id) {
+        const target = state.items.find(item => item.id === id);
+        if (!target) return;
+
+        target.checked = !target.checked;
+        if (target.checked) {
+          highlightedIds.delete(id);
+        }
+
+        // 完了後に項目を外した場合は、最新の未確認状態に合わせて完了表示を解除せず再確認できるよう維持
+        saveState();
+        renderHeaderAndBanners();
+        renderChecklist();
+      }
+
+      function handleCompleteClick() {
+        if (state.items.length === 0) {
+          showToast('先に項目を1つ以上追加してください');
+          return;
+        }
+
+        const uncheckedItems = state.items.filter(item => !item.checked);
+
+        if (uncheckedItems.length > 0) {
+          // 未確認項目を赤枠ハイライト＋先頭の未確認カードへ自動スクロール
+          highlightedIds = new Set(uncheckedItems.map(item => item.id));
+          renderHeaderAndBanners();
+          renderChecklist();
+
+          const firstUncheckedEl = checklistEl.querySelector(`[data-id="${uncheckedItems[0].id}"]`);
+          if (firstUncheckedEl) {
+            firstUncheckedEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          return;
+        }
+
+        // 全件チェック完了
+        highlightedIds.clear();
+        const completedAt = formatNow(new Date());
+        state.lastCompletedAt = completedAt;
+        state.history.unshift({
+          completedAt: completedAt,
+          count: state.items.length
+        });
+        state.history = state.history.slice(0, MAX_HISTORY);
+
+        saveState();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast('確認完了！行ってらっしゃい');
+      }
+
+      function resetChecksOnly() {
+        state.items.forEach(item => {
+          item.checked = false;
+        });
+        state.lastCompletedAt = null;
+        highlightedIds.clear();
+        saveState();
+        renderAll();
+        closeConfirmModal();
+        showToast('チェック状態をリセットしました');
+      }
+
+      function addItem(event) {
+        event.preventDefault();
+        const text = newItemInput.value.trim();
+        if (!text) return;
+
+        state.items.push({
+          id: `item-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          text: text,
+          checked: false
+        });
+        newItemInput.value = '';
+        saveState();
+        renderAll();
+        showToast('項目を追加しました');
+      }
+
+      function deleteItem(id) {
+        state.items = state.items.filter(item => item.id !== id);
+        highlightedIds.delete(id);
+        saveState();
+        renderAll();
+        showToast('項目を削除しました');
+      }
+
+      // =========================================
+      // バックアップ＆復元（JSON）
+      // =========================================
+      function copyBackupJson() {
+        try {
+          const jsonText = JSON.stringify(state, null, 2);
+          restoreTextarea.value = jsonText;
+          restoreTextarea.select();
+          restoreTextarea.setSelectionRange(0, jsonText.length);
+          const success = document.execCommand('copy');
+          if (success) {
+            showToast('JSONバックアップをコピーしました');
+          } else {
+            showToast('テキスト欄に表示しました。手動でコピーしてください');
+          }
+        } catch (err) {
+          console.error('バックアップコピー失敗:', err);
+          showToast('コピーに失敗しました');
+        }
+      }
+
+      function restoreFromJson() {
+        const raw = restoreTextarea.value.trim();
+        if (!raw) {
+          showToast('復元するJSONを貼り付けてください');
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.items)) {
+            throw new Error('items配列が見つかりません');
+          }
+          state = {
+            items: parsed.items.map((item, idx) => ({
+              id: typeof item.id === 'string' && item.id ? item.id : `item-${Date.now()}-${idx}`,
+              text: String(item.text || '').trim(),
+              checked: Boolean(item.checked)
+            })).filter(item => item.text.length > 0),
+            lastCompletedAt: typeof parsed.lastCompletedAt === 'string' ? parsed.lastCompletedAt : null,
+            history: Array.isArray(parsed.history) ? parsed.history.slice(0, MAX_HISTORY) : []
+          };
+          highlightedIds.clear();
+          saveState();
+          renderAll();
+          restoreTextarea.value = '';
+          showToast('JSONデータから復元しました');
+        } catch (err) {
+          console.error('復元失敗:', err);
+          showToast('JSONの形式が正しくありません');
+        }
+      }
+
+      // =========================================
+      // モーダル開閉
+      // =========================================
+      function openSettingsModal() {
+        settingsModal.classList.add('open');
+      }
+
+      function closeSettingsModal() {
+        settingsModal.classList.remove('open');
+      }
+
+      function openConfirmModal() {
+        confirmModal.classList.add('open');
+      }
+
+      function closeConfirmModal() {
+        confirmModal.classList.remove('open');
+      }
+
+      // =========================================
+      // イベントリスナー登録
+      // =========================================
+      completeBtn.addEventListener('click', handleCompleteClick);
+      resetLink.addEventListener('click', openConfirmModal);
+
+      openSettingsBtn.addEventListener('click', openSettingsModal);
+      closeSettingsBtn.addEventListener('click', closeSettingsModal);
+      settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) closeSettingsModal();
+      });
+
+      addItemForm.addEventListener('submit', addItem);
+      copyBackupBtn.addEventListener('click', copyBackupJson);
+      restoreBtn.addEventListener('click', restoreFromJson);
+
+      cancelResetBtn.addEventListener('click', closeConfirmModal);
+      confirmResetBtn.addEventListener('click', resetChecksOnly);
+      confirmModal.addEventListener('click', (e) => {
+        if (e.target === confirmModal) closeConfirmModal();
+      });
+
+      // 初期描画
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

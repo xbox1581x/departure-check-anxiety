@@ -457,11 +457,48 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       background: var(--bg-app);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
       font-size: 15px;
+    }
+
+    .manage-item-text {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .manage-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .order-btn {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border);
+      background: #FFFFFF;
+      color: var(--text-main);
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .order-btn:active:not(:disabled) {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .order-btn:disabled {
+      opacity: 0.32;
+      cursor: default;
     }
 
     .delete-btn {
@@ -474,6 +511,7 @@
       font-weight: 600;
       cursor: pointer;
       flex-shrink: 0;
+      margin-left: 2px;
     }
 
     /* 履歴表示 */
@@ -672,7 +710,7 @@
       <div class="modal-body">
         <!-- 項目管理 -->
         <section>
-          <h3 class="section-title">チェック項目の追加・削除</h3>
+          <h3 class="section-title">チェック項目の追加・並べ替え・削除</h3>
           <form id="addItemForm" class="add-form">
             <input id="newItemInput" class="text-input" type="text" placeholder="例：アイロンの電源を切った" maxlength="40" required>
             <button class="secondary-btn" type="submit">追加</button>
@@ -955,12 +993,32 @@
           return;
         }
 
-        state.items.forEach(item => {
+        state.items.forEach((item, index) => {
           const li = document.createElement('li');
           li.className = 'manage-item';
 
           const span = document.createElement('span');
+          span.className = 'manage-item-text';
           span.textContent = item.text;
+
+          const actions = document.createElement('div');
+          actions.className = 'manage-actions';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'order-btn';
+          upBtn.textContent = '↑';
+          upBtn.setAttribute('aria-label', `${item.text}を上に移動`);
+          upBtn.disabled = index === 0;
+          upBtn.addEventListener('click', () => moveItem(index, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = 'order-btn';
+          downBtn.textContent = '↓';
+          downBtn.setAttribute('aria-label', `${item.text}を下に移動`);
+          downBtn.disabled = index === state.items.length - 1;
+          downBtn.addEventListener('click', () => moveItem(index, 1));
 
           const delBtn = document.createElement('button');
           delBtn.type = 'button';
@@ -968,8 +1026,12 @@
           delBtn.textContent = '削除';
           delBtn.addEventListener('click', () => deleteItem(item.id));
 
+          actions.appendChild(upBtn);
+          actions.appendChild(downBtn);
+          actions.appendChild(delBtn);
+
           li.appendChild(span);
-          li.appendChild(delBtn);
+          li.appendChild(actions);
           manageListEl.appendChild(li);
         });
       }
@@ -1083,6 +1145,18 @@
         saveState();
         renderAll();
         showToast('項目を追加しました');
+      }
+
+      function moveItem(index, delta) {
+        const targetIndex = index + delta;
+        if (targetIndex < 0 || targetIndex >= state.items.length) return;
+
+        const [moved] = state.items.splice(index, 1);
+        state.items.splice(targetIndex, 0, moved);
+        saveState();
+        renderChecklist();
+        renderManageList();
+        showToast(delta < 0 ? '項目を1つ上に移動しました' : '項目を1つ下に移動しました');
       }
 
       function deleteItem(id) {

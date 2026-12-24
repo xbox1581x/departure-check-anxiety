@@ -38,6 +38,4 @@ A minimalist, single-file pre-departure checklist web app designed to reduce pos
 
 Use this application at your own risk. It is provided "as is" without warranty of any kind. The author shall not be held liable for any damages, losses, or issues arising from the use or inability to use this software.
 
-## License
 
-Add your preferred license (e.g., MIT) before sharing publicly.

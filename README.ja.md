@@ -21,13 +21,6 @@
   - データの JSON バックアップ・復元（`localStorage` の退避・移行用）。
 - **リセット機能**：過去の完了履歴は保持したまま、現在のチェック状態と完了バナーだけをリセットして次の外出に備えられます。
 
-## デプロイ手順（GitHub Pages）
-
-1. 単一ファイルの `index.html` をリポジトリのルート（`/`）に配置します。
-2. `main` ブランチへコミット＆プッシュします。
-3. GitHub の **Settings → Pages** を開き、**Source** を **Deploy from a branch** に設定し、`main` と `/ (root)` を選択して保存します。
-4. iPhone の Safari で `https://<username>.github.io/<repo>/` を開き、**共有 → ホーム画面に追加** をタップします。
-
 ## 注意事項と制限
 
 - `localStorage` はオリジン（`*.github.io` や Codespaces / localhost など）ごとに独立しているため、環境を移行する際は JSON バックアップ・復元機能を利用してください。
